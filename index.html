@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickQuote - AI Estimate Generator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f5f7; margin: 0; padding: 20px; color: #333; }
+    .card { background: white; max-width: 600px; margin: 0 auto 20px; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h1 { font-size: 1.4rem; text-align: center; color: #111; margin-top: 0; }
+    button { width: 100%; padding: 14px; font-size: 1rem; font-weight: bold; border-radius: 8px; border: none; cursor: pointer; margin-top: 10px; }
+    .btn-record { background: #d32f2f; color: white; }
+    .btn-submit { background: #1976d2; color: white; }
+    .btn-pdf { background: #388e3c; color: white; display: none; }
+    textarea { width: 100%; height: 100px; padding: 10px; margin-top: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; box-sizing: border-box; }
+    #output { margin-top: 20px; background: #fff; padding: 20px; border-radius: 8px; }
+    #status { font-weight: bold; color: #d32f2f; margin-top: 5px; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>👷 Contractor Scope & Estimate</h1>
+    <button id="recordBtn" class="btn-record">🔴 Tap to Speak Job Notes</button>
+    <div id="status"></div>
+    <textarea id="notesInput" placeholder="Or type notes here (e.g., '104 Main St, fix leaky kitchen sink, install garbage disposal. $250 labor.')"></textarea>
+    <button id="generateBtn" class="btn-submit">Generate PDF Estimate</button>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none;">
+    <div id="pdfContent">
+      <h2 id="outTitle">JOB ESTIMATE</h2>
+      <p><strong>Summary:</strong> <span id="outSummary"></span></p>
+      <hr>
+      <h3>Work Breakdown</h3>
+      <ul id="outTasks"></ul>
+      <h3>Inclusions</h3>
+      <ul id="outInclusions"></ul>
+      <h3>Exclusions (Not Included)</h3>
+      <ul id="outExclusions"></ul>
+      <p><strong>Payment Terms:</strong> <span id="outTerms"></span></p>
+    </div>
+    <button id="pdfBtn" class="btn-pdf">📄 Download Printable PDF</button>
+  </div>
+
+  <script>
+    let uses = localStorage.getItem('quote_uses') || 0;
+    const recordBtn = document.getElementById('recordBtn');
+    const notesInput = document.getElementById('notesInput');
+    const statusDiv = document.getElementById('status');
+
+    // Voice Recording logic
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      
+      recordBtn.onclick = () => {
+        recognition.start();
+        statusDiv.innerText = "Listening... Speak now.";
+      };
+      recognition.onresult = (e) => {
+        notesInput.value = e.results[0][0].transcript;
+        statusDiv.innerText = "Voice captured!";
+      };
+      recognition.onerror = () => statusDiv.innerText = "Voice error. Please type notes.";
+    } else {
+      recordBtn.style.display = 'none';
+    }
+
+    // Call Backend API
+    document.getElementById('generateBtn').onclick = async () => {
+      if (uses >= 3) {
+        alert("You have reached your 3 free quotes! Upgrade to Pro for unlimited quotes.");
+        window.location.href = "YOUR_STRIPE_CHECKOUT_LINK_HERE";
+        return;
+      }
+
+      const text = notesInput.value;
+      if (!text) return alert("Please type or speak some job notes!");
+
+      statusDiv.innerText = "Generating estimate...";
+      
+      const response = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: text })
+      });
+      
+      const data = await response.json();
+      
+      // Render output
+      document.getElementById('outSummary').innerText = data.client_summary;
+      document.getElementById('outTerms').innerText = data.payment_terms;
+      
+      const renderList = (id, items) => {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        items.forEach(i => {
+          let li = document.createElement('li');
+          li.innerText = typeof i === 'string' ? i : `${i.task}: ${i.description} (${i.estimated_cost})`;
+          el.appendChild(li);
+        });
+      };
+
+      renderList('outTasks', data.line_items);
+      renderList('outInclusions', data.inclusions);
+      renderList('outExclusions', data.exclusions);
+
+      document.getElementById('previewCard').style.display = 'block';
+      document.getElementById('pdfBtn').style.display = 'block';
+      statusDiv.innerText = "";
+
+      uses++;
+      localStorage.setItem('quote_uses', uses);
+    };
+
+    // Download PDF logic
+    document.getElementById('pdfBtn').onclick = () => {
+      const element = document.getElementById('pdfContent');
+      html2pdf().from(element).save('Contractor_Estimate.pdf');
+    };
+  </script>
+</body>
+</html>
