@@ -156,7 +156,7 @@ export async function updateExpense(uid: string, id: string, input: ExpenseInput
 
 export async function deleteExpense(uid: string, id: string) {
   const e = await getExpense(uid, id);
-  if (e.file?.path) await bucket().file(e.file.path).delete({ ignoreNotFound: true });
+  if (e.file?.path) await (await bucket()).file(e.file.path).delete({ ignoreNotFound: true });
   await expCol(uid).doc(id).delete();
   await bumpStats(uid, 'expenses', -1);
 }

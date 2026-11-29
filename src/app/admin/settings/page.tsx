@@ -28,7 +28,11 @@ export default async function AdminSettings() {
         </table>
         <div className="card-body stack-sm" style={{ borderTop: '1px solid var(--border)' }}>
           <h3>{t.admin.aiStatus}</h3>
-          <p className="small muted">Endpoint: <span className="mono">{env.ai.baseUrl}</span><br />Text: <span className="mono">{env.ai.textModels.join(', ')}</span><br />Fotky: <span className="mono">{env.ai.visionModels.join(', ')}</span><br />Limit: {env.ai.dailyLimitPerUser} požiadaviek / klient / deň</p>
+          <p className="small muted">
+            Poskytovateľ: <strong>{{ gemini: 'Google AI Studio (Gemini)', openrouter: 'OpenRouter (Qwen)', custom: 'Vlastný server', none: '—' }[env.ai.provider]}</strong><br />
+            Model: <span className="mono">{env.ai.textModels.join(', ') || 'automaticky najnovší Gemini Flash'}</span><br />
+            Limit: {env.ai.dailyLimitPerUser} požiadaviek / klient / deň
+          </p>
           {env.ai.apiKey && <AiTestButton />}
         </div>
       </section>

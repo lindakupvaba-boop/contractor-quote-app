@@ -33,4 +33,25 @@ export const db = () => {
   }
   return firestore;
 };
-export const bucket = () => getStorage(getApp()).bucket();
+let bucketName: string | undefined;
+
+/**
+ * Storage bucket: the configured one, otherwise auto-detected (new projects use
+ * <project>.firebasestorage.app, older ones <project>.appspot.com).
+ */
+export async function bucket() {
+  const storage = getStorage(getApp());
+  if (env.firebase.storageBucket) return storage.bucket(env.firebase.storageBucket);
+  if (!bucketName) {
+    const pid = env.firebase.projectId;
+    for (const name of [`${pid}.firebasestorage.app`, `${pid}.appspot.com`]) {
+      const [exists] = await storage.bucket(name).exists().catch(() => [false] as [boolean]);
+      if (exists) {
+        bucketName = name;
+        break;
+      }
+    }
+    if (!bucketName) throw new Error('Firebase Storage bucket not found – enable Storage in the Firebase console or set FIREBASE_STORAGE_BUCKET.');
+  }
+  return storage.bucket(bucketName);
+}

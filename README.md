@@ -14,7 +14,7 @@ Rozhranie je **slovensky a česky** a má **svetlý a tmavý** vzhľad. Je optim
 
 - **Next.js 16** (App Router, TypeScript), server-side rendering, žiadne dáta v prehliadači okrem session cookie.
 - **Firebase**: Authentication (heslá), Firestore (dáta), Storage (nahrané doklady). Všetok prístup ide **cez server** (Admin SDK). Pravidlá Firestore a Storage zakazujú akýkoľvek priamy prístup z prehliadača (`firestore.rules`, `storage.rules`).
-- **AI**: bezplatné modely **Qwen** cez OpenRouter (rozhranie kompatibilné s OpenAI). Dá sa prepnúť na vlastný server s Ollama/Qwen (`AI_BASE_URL`).
+- **AI**: ak je nastavený `GEMINI_API_KEY` (Google AI Studio), použije sa automaticky najnovší model **Gemini Flash**. Alternatívne bezplatné modely **Qwen** cez OpenRouter (`AI_API_KEY`) alebo vlastný server s Ollama/Qwen (`AI_BASE_URL`).
 - **PDF** sa generuje na serveri (pdf-lib, font Inter s plnou diakritikou), nie screenshotom stránky.
 
 ```
@@ -26,6 +26,24 @@ src/
 tests/            unit testy (vitest)
 ```
 
+## Minimálne nastavenie (ak už máte Render + Firebase + Stripe)
+
+Aplikácia sa snaží použiť to, čo už na Renderi máte, bez premenovania:
+
+| Čo | Akceptované názvy |
+| --- | --- |
+| Servisný účet Firebase | `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`, alebo celý JSON v `FIREBASE_SERVICE_ACCOUNT` / `GOOGLE_APPLICATION_CREDENTIALS_JSON` (aj base64), alebo **Secret File** v Renderi (`/etc/secrets/*.json`) |
+| Web API Key | `FIREBASE_WEB_API_KEY`, `FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_API_KEY`, `VITE_FIREBASE_API_KEY` |
+| Storage bucket | `FIREBASE_STORAGE_BUCKET` / `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, inak sa zistí automaticky |
+| AI | `GEMINI_API_KEY` (Google AI Studio) alebo `AI_API_KEY` / `OPENROUTER_API_KEY` |
+| Stripe | `STRIPE_SECRET_KEY`, `STRIPE_API_KEY`, `STRIPE_SECRET` |
+| Tajný kľúč aplikácie | `APP_SECRET`, inak sa bezpečne odvodí zo servisného účtu |
+| **Admin** | `ADMIN_EMAILS` (alebo `ADMIN_EMAIL`) – jediná premenná, ktorú treba pridať |
+
+Čo chýba, ukáže stránka `/login` (resp. `/setup`). Pri prvom prihlásení admina príde jednorazovo e-mail na overenie adresy.
+
+> **Ochrana údajov:** pri bezplatnej úrovni Google AI Studio môže Google podľa svojich podmienok použiť zaslané údaje na zlepšovanie služieb. Pri fotkách dokladov klientov zvážte platenú úroveň (Cloud Billing na projekte), kde sa údaje takto nepoužívajú.
+
 ## Nasadenie (Render)
 
 1. **Firebase** (https://console.firebase.google.com)
@@ -35,7 +53,7 @@ tests/            unit testy (vitest)
    - *Project settings → General → Web API Key*.
    - *Authentication → Users → Add user*: vytvorte **svoj admin účet** (e-mail + silné heslo).
    - Odporúčané: *Authentication → Settings → Password policy* (min. 10 znakov) a *Templates* – slovenský text e-mailu na obnovu hesla (slúži aj ako pozvánka pre klientov).
-2. **OpenRouter** (https://openrouter.ai) – zaregistrujte sa a vytvorte API kľúč. Bezplatné modely (`:free`) sú zadarmo, ale s denným limitom požiadaviek. Aplikácia má navyše vlastný limit na klienta (`AI_DAILY_LIMIT`).
+2. **AI** – kľúč z **Google AI Studio** (`GEMINI_API_KEY`, https://aistudio.google.com/apikey) alebo z **OpenRouter** (`AI_API_KEY`, bezplatné modely Qwen). Aplikácia má vlastný denný limit na klienta (`AI_DAILY_LIMIT`).
 3. **Render** – v existujúcej službe (alebo cez *Blueprint* zo súboru `render.yaml`) nastavte:
    - Build: `npm ci && npm run build`, Start: `npm start`, Node 22
    - Premenné prostredia podľa `.env.example` (`FIREBASE_*`, `APP_SECRET`, `ADMIN_EMAILS`, `APP_URL`, `AI_API_KEY`, voliteľne `STRIPE_SECRET_KEY`).

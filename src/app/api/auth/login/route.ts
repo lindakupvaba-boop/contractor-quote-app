@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { route, body, json, clientIp, HttpError } from '@/lib/api';
 import { adminAuth, db } from '@/lib/firebase-admin';
-import { signInWithPassword } from '@/lib/firebase-rest';
+import { sendVerificationEmail, signInWithPassword } from '@/lib/firebase-rest';
 import { rateLimit, resetRateLimit } from '@/lib/rate-limit';
 import { seal } from '@/lib/crypto';
 import { audit } from '@/lib/audit';
@@ -50,6 +50,14 @@ export const POST = route('public', async ({ req }) => {
   if (user.status !== 'active') {
     await audit({ actor: uid, actorEmail: email, action: 'login.disabled', ip });
     throw new HttpError(403, 'Účet je deaktivovaný', 'disabled');
+  }
+
+  // Firebase allows self sign-up with the public Web API key, so an admin must prove they own the
+  // mailbox once. Otherwise someone could register the admin e-mail before the real admin does.
+  if (computeIsAdmin(user) && !(await adminAuth().getUser(uid)).emailVerified) {
+    await sendVerificationEmail(res.data.idToken, user.locale ?? 'sk');
+    await audit({ actor: uid, actorEmail: email, action: 'login.admin_verify_email_sent', ip });
+    throw new HttpError(403, 'Potvrďte e-mail', 'verify_email');
   }
 
   await resetRateLimit(`login-email:${email}`);

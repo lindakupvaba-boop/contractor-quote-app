@@ -25,7 +25,7 @@ export const POST = route('client', async ({ req, user }) => {
   const id = newExpenseId(user.uid);
   const name = safeFileName(file.name, type.ext);
   const path = `users/${user.uid}/expenses/${id}/${name}`;
-  await bucket().file(path).save(Buffer.from(buf), {
+  await (await bucket()).file(path).save(Buffer.from(buf), {
     contentType: type.mime,
     resumable: false,
     metadata: { cacheControl: 'private, max-age=0', metadata: { uploadedBy: user.uid, originalName: file.name.slice(0, 200) } },
@@ -60,7 +60,7 @@ export const POST = route('client', async ({ req, user }) => {
         aiConfidence: 'high',
       });
     } catch (err) {
-      await bucket().file(path).delete({ ignoreNotFound: true });
+      await (await bucket()).file(path).delete({ ignoreNotFound: true });
       throw new HttpError(422, (err as Error).message || 'XML sa nepodarilo načítať');
     }
   } else if (type.kind === 'image') {

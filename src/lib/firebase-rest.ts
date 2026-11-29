@@ -26,3 +26,6 @@ export const signInWithPassword = (email: string, password: string) =>
 
 export const sendPasswordResetEmail = (email: string, locale: string) =>
   call<{ email: string }>('accounts:sendOobCode', { requestType: 'PASSWORD_RESET', email }, locale);
+
+export const sendVerificationEmail = (idToken: string, locale = 'sk') =>
+  call<{ email: string }>('accounts:sendOobCode', { requestType: 'VERIFY_EMAIL', idToken }, locale);

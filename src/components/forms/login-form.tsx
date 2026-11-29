@@ -18,6 +18,7 @@ export function LoginForm() {
     if (code === 'invalid_code') return t.auth.invalidCode;
     if (code === 'expired') return t.auth.expired;
     if (code === 'invalid') return t.auth.invalid;
+    if (code === 'verify_email') return t.auth.verifyEmail;
     return err instanceof Error ? err.message : t.common.error;
   };
 

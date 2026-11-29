@@ -20,6 +20,7 @@ export const sk = {
     invalid: 'Nesprávny e-mail alebo heslo.', tooMany: 'Príliš veľa pokusov. Skúste to o 15 minút.', disabled: 'Účet je deaktivovaný. Kontaktujte účtovníčku.',
     noAccount: 'Prístup vám vytvorí vaša účtovníčka.', twoFactor: 'Overenie v dvoch krokoch',
     twoFactorHelp: 'Zadajte 6-miestny kód z aplikácie Authenticator.', code: 'Kód', verify: 'Overiť',
+    verifyEmail: 'Poslali sme vám e-mail na overenie adresy (jednorazovo, z bezpečnostných dôvodov). Kliknite na odkaz v e-maile a prihláste sa znova.',
     invalidCode: 'Nesprávny kód.', expired: 'Platnosť prihlásenia vypršala, prihláste sa znova.',
   },
   landing: {
@@ -104,7 +105,7 @@ export const sk = {
     leads: 'Záujemcovia', source: 'Zdroj', campaign: 'Kampaň', bySource: 'Podľa zdroja (90 dní)', markContacted: 'Kontaktovaný', markConverted: 'Klient', markRejected: 'Zamietnutý',
     leadStatus: { new: 'Nový', contacted: 'Kontaktovaný', converted: 'Klient', rejected: 'Zamietnutý' },
     audit: 'Bezpečnostný log', action: 'Akcia', actor: 'Používateľ', ip: 'IP adresa',
-    system: 'Stav systému', aiStatus: 'AI (Qwen)', aiTest: 'Otestovať AI', configured: 'Nastavené', missing: 'Chýba',
+    system: 'Stav systému', aiStatus: 'AI asistent', aiTest: 'Otestovať AI', configured: 'Nastavené', missing: 'Chýba',
     no2fa: 'Nemáte zapnuté dvojfaktorové overenie. Ako administrátor máte prístup k údajom všetkých klientov – zapnite si ho v Nastaveniach.',
     statusActive: 'Aktívny', statusDisabled: 'Deaktivovaný', disabledCount: 'deaktivovaných', leads30: 'za 30 dní',
     payments: 'Posledné platby', customer: 'Zákazník', amount: 'Suma', viewAsAdmin: 'Údaje klienta (len na čítanie)',

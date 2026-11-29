@@ -22,6 +22,7 @@ export const cs: Dict = {
     invalid: 'Nesprávný e-mail nebo heslo.', tooMany: 'Příliš mnoho pokusů. Zkuste to za 15 minut.', disabled: 'Účet je deaktivován. Kontaktujte účetní.',
     noAccount: 'Přístup vám vytvoří vaše účetní.', twoFactor: 'Dvoufázové ověření',
     twoFactorHelp: 'Zadejte 6místný kód z aplikace Authenticator.', code: 'Kód', verify: 'Ověřit',
+    verifyEmail: 'Poslali jsme vám e-mail k ověření adresy (jednorázově, z bezpečnostních důvodů). Klikněte na odkaz v e-mailu a přihlaste se znovu.',
     invalidCode: 'Nesprávný kód.', expired: 'Platnost přihlášení vypršela, přihlaste se znovu.',
   },
   landing: {
@@ -106,7 +107,7 @@ export const cs: Dict = {
     leads: 'Zájemci', source: 'Zdroj', campaign: 'Kampaň', bySource: 'Podle zdroje (90 dní)', markContacted: 'Kontaktován', markConverted: 'Klient', markRejected: 'Zamítnut',
     leadStatus: { new: 'Nový', contacted: 'Kontaktován', converted: 'Klient', rejected: 'Zamítnut' },
     audit: 'Bezpečnostní log', action: 'Akce', actor: 'Uživatel', ip: 'IP adresa',
-    system: 'Stav systému', aiStatus: 'AI (Qwen)', aiTest: 'Otestovat AI', configured: 'Nastaveno', missing: 'Chybí',
+    system: 'Stav systému', aiStatus: 'AI asistent', aiTest: 'Otestovat AI', configured: 'Nastaveno', missing: 'Chybí',
     no2fa: 'Nemáte zapnuté dvoufázové ověření. Jako administrátor máte přístup k údajům všech klientů – zapněte si ho v Nastavení.',
     statusActive: 'Aktivní', statusDisabled: 'Deaktivován', disabledCount: 'deaktivovaných', leads30: 'za 30 dní',
     payments: 'Poslední platby', customer: 'Zákazník', amount: 'Částka', viewAsAdmin: 'Údaje klienta (jen pro čtení)',

@@ -6,9 +6,10 @@ import { normalizeUnit } from './units';
 import { round2 } from './money';
 
 /**
- * LLM access through an OpenAI-compatible API. Default: OpenRouter free Qwen models
- * (no cost, rate limited by OpenRouter). Any other OpenAI-compatible endpoint works too
- * (e.g. a self-hosted Ollama with a Qwen model: AI_BASE_URL=https://your-server/v1).
+ * LLM access through an OpenAI-compatible API:
+ *  - GEMINI_API_KEY (Google AI Studio) → Gemini Flash via Google's OpenAI-compatible endpoint,
+ *  - AI_API_KEY / OPENROUTER_API_KEY → free Qwen models on OpenRouter,
+ *  - AI_BASE_URL → any other OpenAI-compatible server (e.g. self-hosted Ollama with Qwen).
  */
 export class AiUnavailableError extends Error {}
 
@@ -16,46 +17,85 @@ type Message =
   | { role: 'system' | 'user' | 'assistant'; content: string }
   | { role: 'user'; content: ({ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } })[] };
 
-async function chat(messages: Message[], models: string[], maxTokens = 1800): Promise<string> {
-  if (!env.ai.apiKey) throw new AiUnavailableError('AI nie je nakonfigurovaná (AI_API_KEY).');
-  const isOpenRouter = env.ai.baseUrl.includes('openrouter.ai');
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+let geminiModels: { at: number; ids: string[] } | null = null;
+
+/** Picks the newest stable "Flash" model the Gemini key can use (fast, cheap, free tier, reads images). */
+export async function resolveGeminiModels(): Promise<string[]> {
+  if (geminiModels && Date.now() - geminiModels.at < 6 * 3600_000) return geminiModels.ids;
+  const fallback = ['gemini-flash-latest', 'gemini-2.5-flash'];
   try {
-    const res = await fetch(`${env.ai.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${env.ai.apiKey}`,
-        'Content-Type': 'application/json',
-        ...(isOpenRouter ? { 'X-Title': 'Klientsky portal' } : {}),
-        ...(isOpenRouter && env.appUrl ? { 'HTTP-Referer': env.appUrl } : {}),
-      },
-      body: JSON.stringify({
-        model: models[0],
-        ...(isOpenRouter && models.length > 1 ? { models } : {}),
-        messages,
-        temperature: 0.2,
-        max_tokens: maxTokens,
-      }),
-    });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      console.error('AI error', res.status, detail.slice(0, 500));
-      if (res.status === 429) throw new AiUnavailableError('Bezplatný limit AI je momentálne vyčerpaný. Skúste to o chvíľu.');
-      throw new AiUnavailableError('AI služba momentálne neodpovedá.');
-    }
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new AiUnavailableError('AI vrátila prázdnu odpoveď.');
-    return content;
+    const res = await fetch(`${env.ai.baseUrl.replace(/\/$/, '')}/models`, { headers: { Authorization: `Bearer ${env.ai.apiKey}` }, cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { data?: { id: string }[] };
+    const version = (id: string) => Number(id.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+    const ids = (data.data ?? [])
+      .map((m) => m.id.replace(/^models\//, ''))
+      .filter((id) => /^gemini-\d+(\.\d+)?-flash$/.test(id))
+      .sort((a, b) => version(b) - version(a));
+    geminiModels = { at: Date.now(), ids: [...ids.slice(0, 2), ...fallback.filter((f) => !ids.includes(f))] };
   } catch (err) {
-    if (err instanceof AiUnavailableError) throw err;
-    console.error('AI request failed', err);
-    throw new AiUnavailableError('AI služba momentálne neodpovedá.');
-  } finally {
-    clearTimeout(timeout);
+    console.error('Gemini model discovery failed', err);
+    geminiModels = { at: Date.now() - 5 * 3600_000, ids: fallback };
   }
+  return geminiModels.ids;
+}
+
+async function chat(messages: Message[], configured: string[], maxTokens = 4000): Promise<string> {
+  if (!env.ai.apiKey) throw new AiUnavailableError('AI nie je nakonfigurovaná.');
+  const isOpenRouter = env.ai.baseUrl.includes('openrouter.ai');
+  const models = configured.length ? configured : env.ai.provider === 'gemini' ? await resolveGeminiModels() : configured;
+  if (!models.length) throw new AiUnavailableError('AI model nie je nastavený.');
+  // OpenRouter falls back between models itself; other providers are tried one model after another.
+  const attempts = isOpenRouter ? [models[0]] : models;
+  let lastError: AiUnavailableError | undefined;
+  for (const model of attempts) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60_000);
+    try {
+      const res = await fetch(`${env.ai.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${env.ai.apiKey}`,
+          'Content-Type': 'application/json',
+          ...(isOpenRouter ? { 'X-Title': 'Klientsky portal' } : {}),
+          ...(isOpenRouter && env.appUrl ? { 'HTTP-Referer': env.appUrl } : {}),
+        },
+        body: JSON.stringify({
+          model,
+          ...(isOpenRouter && models.length > 1 ? { models } : {}),
+          messages,
+          temperature: 0.2,
+          max_tokens: maxTokens,
+        }),
+      });
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '');
+        console.error('AI error', model, res.status, detail.slice(0, 500));
+        if (res.status === 429) {
+          lastError = new AiUnavailableError('Bezplatný limit AI je momentálne vyčerpaný. Skúste to o chvíľu.');
+          continue;
+        }
+        if (res.status === 401 || res.status === 403) throw new AiUnavailableError('AI kľúč je neplatný alebo nemá oprávnenie.');
+        lastError = new AiUnavailableError('AI služba momentálne neodpovedá.');
+        continue; // e.g. 404 model not found → try the next model
+      }
+      const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) {
+        lastError = new AiUnavailableError('AI vrátila prázdnu odpoveď.');
+        continue;
+      }
+      return content;
+    } catch (err) {
+      if (err instanceof AiUnavailableError) throw err;
+      console.error('AI request failed', model, err);
+      lastError = new AiUnavailableError('AI služba momentálne neodpovedá.');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  throw lastError ?? new AiUnavailableError('AI služba momentálne neodpovedá.');
 }
 
 /** Models often wrap JSON in prose or code fences, and "thinking" models add <think> blocks. */
@@ -181,7 +221,8 @@ Pravidlá:
 export async function pingAi(): Promise<{ ok: boolean; model?: string; message: string }> {
   try {
     const out = await chat([{ role: 'user', content: 'Odpovedz jedným slovom: OK' }], env.ai.textModels, 20);
-    return { ok: true, model: env.ai.textModels[0], message: out.slice(0, 50) };
+    const model = env.ai.textModels[0] ?? (env.ai.provider === 'gemini' ? (await resolveGeminiModels())[0] : undefined);
+    return { ok: true, model, message: out.slice(0, 50) };
   } catch (err) {
     return { ok: false, message: (err as Error).message };
   }
